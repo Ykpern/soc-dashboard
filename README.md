@@ -8,20 +8,24 @@ A SOC queue needs to reveal not just incident severity but also how much work is
 
 The renderer produces an HTML incident summary from supplied records. The workflow counts open cases and prioritizes the review queue. The case allocator ignores closed cases and calculates a severity-weighted workload per owner, ordering cases within each queue by their configured weight.
 
+### Severity-weighted reviewer workload
+
+The case allocator includes open cases in owner queues, orders them by illustrative severity weight and accounts for closed cases separately.
+
 ```mermaid
 flowchart TD
-    A["Synthetic incident records"]
-    B["Render and summarize queue"]
-    C["Group severity-weighted workloads"]
-    D["Case review inventory"]
-    A --> B
-    A --> C
-    B --> D
-    C --> D
-    D --> E["CLI or local HTTP response"]
+    A["Incident records"] --> B{"Case is closed?"}
+    B -->|Yes| C["Increment closed count"]
+    B -->|No| D["Resolve owner or unassigned"]
+    D --> E["Map severity to configured weight"]
+    E --> F["Append case and add owner workload"]
+    C --> G{"More incidents?"}
+    F --> G
+    G -->|Yes| B
+    G -->|No| H["Sort each owner's cases by weight and ID"]
+    H --> I["Rank owners by aggregate weight"]
+    I --> J["Open workload and closed-case report"]
 ```
-
-The two branches use the same input. `case_allocator.py` contributes its own findings to the report assembled by `incident_summary.py`, so the results can be inspected side by side.
 
 ## Getting started
 
