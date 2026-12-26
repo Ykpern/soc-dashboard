@@ -1,0 +1,58 @@
+[
+  {
+    "id": "baseline",
+    "scenario": {
+      "incidents": [
+        {
+          "id": "1",
+          "severity": "low",
+          "summary": "demo",
+          "state": "closed",
+          "owner": "a"
+        },
+        {
+          "id": "2",
+          "severity": "high",
+          "summary": "<input>",
+          "state": "open",
+          "owner": "b"
+        },
+        {
+          "id": "3",
+          "severity": "critical",
+          "summary": "test",
+          "state": "open",
+          "owner": "b"
+        }
+      ]
+    }
+  },
+  {
+    "id": "repeat",
+    "scenario": {
+      "incidents": [
+        {
+          "id": "1",
+          "severity": "low",
+          "summary": "demo",
+          "state": "closed",
+          "owner": "a"
+        },
+        {
+          "id": "2",
+          "severity": "high",
+          "summary": "<input>",
+          "state": "open",
+          "owner": "b"
+        },
+        {
+          "id": "3",
+          "severity": "critical",
+          "summary": "test",
+          "state": "open",
+          "owner": "b"
+        }
+      ]
+    }
+  }
+]
