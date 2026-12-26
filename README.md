@@ -1,64 +1,30 @@
 # SOC Dashboard
 
-[![Tests](https://github.com/Ykpern/soc-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/soc-dashboard/actions/workflows/tests.yml)
-
 A SOC queue needs to reveal not just incident severity but also how much work is assigned to each reviewer. The repository combines an illustrative incident view and a simple workload model.
 
-## How it works
+[![Tests](https://github.com/Ykpern/soc-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/Ykpern/soc-dashboard/actions/workflows/tests.yml)
 
-The renderer produces an HTML incident summary from supplied records. The workflow counts open cases and prioritizes the review queue. The case allocator ignores closed cases and calculates a severity-weighted workload per owner, ordering cases within each queue by their configured weight.
+## Run the application
 
-### Severity-weighted reviewer workload
-
-The case allocator includes open cases in owner queues, orders them by illustrative severity weight and accounts for closed cases separately.
-
-```mermaid
-flowchart TD
-    A["Incident records"] --> B{"Case is closed?"}
-    B -->|Yes| C["Increment closed count"]
-    B -->|No| D["Resolve owner or unassigned"]
-    D --> E["Map severity to configured weight"]
-    E --> F["Append case and add owner workload"]
-    C --> G{"More incidents?"}
-    F --> G
-    G -->|Yes| B
-    G -->|No| H["Sort each owner's cases by weight and ID"]
-    H --> I["Rank owners by aggregate weight"]
-    I --> J["Open workload and closed-case report"]
-```
-
-## Getting started
-
-**Requirements:** Python 3.12 (CI version). The repository has no third-party package installation step.
+**Runtime:** Python 3.12; no external Python packages required.
 
 ```sh
 git clone https://github.com/Ykpern/soc-dashboard.git
 cd soc-dashboard
-```
-
-Run the complete example without starting a server:
-
-```sh
 python report_cli.py --input examples/scenario.json --output report.json
 ```
 
-For the interactive workbench, start the local service:
+The report prints to stdout; `--output` also saves JSON.
 
-```sh
-python server.py --port 8000
-```
+## What is left in the queue?
 
-Visit <http://127.0.0.1:8000>. The page loads a sample scenario, lets you edit its JSON, sends it to the local workflow and displays the returned report. Use the export feature to save a JSON result.
+The sample contains a closed low-priority record and two open records with high and critical severity. The outstanding queue has two cases assigned to `b`, with weights four and eight in the synthetic allocation model.
 
-## Input and sample results
+- Incident count: `3` (`total`)
+- Unclosed cases: `2` (`engineering_analysis.outstanding`)
+- Prioritized owner workloads: 1 item (see full report) (`engineering_analysis.owner_queues`)
 
-`incidents` supplies ID, severity, summary, state and owner. It is a demonstration queue, not live security data.
-
-| Field | Shape in the fixture |
-| --- | --- |
-| `incidents` | array (3 items; object) |
-
-The shipped input in `examples/scenario.json` is reproduced below.
+Input from [`examples/scenario.json`](examples/scenario.json):
 
 ```json
 {
@@ -88,79 +54,82 @@ The shipped input in `examples/scenario.json` is reproduced below.
 }
 ```
 
-### What to look for in the report
+`incidents` supplies ID, severity, summary, state and owner. It is a demonstration queue, not live security data.
 
-The values below come from an actual local run of the shipped fixture. Arrays and long objects are summarized where necessary; the full command output contains every field. Timings, random IDs or platform-dependent measurements can vary.
-
-| Result field | Meaning | Sample result |
-| --- | --- | --- |
-| `total` | Incident count | `3` |
-| `engineering_analysis.outstanding` | Unclosed cases | `2` |
-| `engineering_analysis.owner_queues` | Prioritized owner workloads | 1 items (see full report) |
-
-The `engineering_analysis` section comes from `case_allocator.py`. It uses the assumptions described in the implementation notes above.
-
-### Experiment
+## Try it yourself
 
 Reassign a sample open case or mark it closed; compare the workload distribution and review queue.
 
-## Repository map
+## Separate review ordering from incident rendering
 
-| File or directory | Responsibility |
-| --- | --- |
-| [`incident_renderer.py`](incident_renderer.py) | Render and summarize queue. |
-| [`incident_summary.py`](incident_summary.py) | Parse the current scenario and assemble the primary and independent reports. |
-| [`case_allocator.py`](case_allocator.py) | Group severity-weighted workloads. |
-| [`examples/scenario.json`](examples/scenario.json) | Reproducible input used by the report and tests. |
-| `report_cli.py` | Offline JSON entry point, validation and optional atomic report output. |
-| `server.py` | Loopback HTTP API and static workbench assets. |
-| `client.py` | Local HTTP client with JSON responses and structured errors. |
-| `batch_runner.py` / `examples/batch.json` | Bounded concurrent execution and its runnable input. |
-| `dashboard/` | HTML, CSS and JavaScript for the scenario editor and report view. |
-| `test_*` | Standalone core tests plus scenario, analysis and integration verification. |
-| `.github/workflows/tests.yml` | CI commands for the repository. |
+The renderer produces an HTML incident summary from supplied records. The workflow counts open cases and prioritizes the review queue. The case allocator ignores closed cases and calculates a severity-weighted workload per owner, ordering cases within each queue by their configured weight.
 
-## Local API and batch execution
+A closed record remains useful in the displayed history but should not contribute to open workload. The weighting is a transparent demonstration heuristic, not a prediction of incident impact.
 
-The service listens on loopback; it is for development rather than public deployment. While the server is running, the Python client can execute the same scenario through HTTP:
+### Severity-weighted reviewer workload
+
+The case allocator includes open cases in owner queues, orders them by illustrative severity weight and accounts for closed cases separately.
+
+```mermaid
+flowchart TD
+    A["Incident records"] --> B{"Case is closed?"}
+    B -->|Yes| C["Increment closed count"]
+    B -->|No| D["Resolve owner or unassigned"]
+    D --> E["Map severity to configured weight"]
+    E --> F["Append case and add owner workload"]
+    C --> G{"More incidents?"}
+    F --> G
+    G -->|Yes| B
+    G -->|No| H["Sort each owner's cases by weight and ID"]
+    H --> I["Rank owners by aggregate weight"]
+    I --> J["Open workload and closed-case report"]
+```
+
+## Implementation entry points
+
+- [`incident_renderer.py`](incident_renderer.py) — Render and summarize queue. Code: `render`.
+- [`incident_summary.py`](incident_summary.py) — Case review inventory (scenario orchestration). Code: `base_run`, `run`.
+- [`case_allocator.py`](case_allocator.py) — Group severity-weighted workloads. Code: `analyze`.
+
+<details>
+<summary>Open the local workbench — optional local interfaces</summary>
+
+[`server.py`](server.py) and [`dashboard/`](dashboard/) provide the local editor:
+
+```sh
+python server.py --port 8000
+```
+
+Open <http://127.0.0.1:8000>; edit, run and export JSON.
+
+In another terminal, run the [client](client.py) or [batch runner](batch_runner.py):
 
 ```sh
 python client.py --port 8000 --input examples/scenario.json --output report.json
+python batch_runner.py examples/batch.json --workers 2
 ```
 
-| Method | Endpoint | Behavior |
-| --- | --- | --- |
-| `GET` | `/api/info` | Project title and request-size metadata. |
-| `GET` | `/api/scenario` | Complete sample scenario. |
-| `POST` | `/api/run` | Accept one JSON scenario and return its report. |
-| `POST` | `/api/batch` | Accept `{ "items": [...], "workers": 2 }` and return ordered per-scenario results. |
+- Read: `GET /api/info`, `GET /api/scenario`
+- Execute: `POST /api/run`, `POST /api/batch` (body: `{"items": [...], "workers": 2}`)
+- Batch: ID + scenario per entry; 16 items, 4 workers maximum. Ordered results, isolated failures, successful-input SHA-256 fingerprints.
 
-Example of an equivalent request in PowerShell (with the server running):
+Raw HTTP request in PowerShell:
 
 ```powershell
 curl.exe -s -H "Content-Type: application/json" --data-binary "@examples/scenario.json" http://127.0.0.1:8000/api/run
 ```
 
-Run several scenarios locally without HTTP:
+These interfaces bind to loopback for local experimentation.
 
-```sh
-python batch_runner.py examples/batch.json --workers 2
-```
+</details>
 
-Each batch entry includes a unique ID and a scenario object. The batch runner accepts up to sixteen scenarios and four workers, preserves input order, isolates invalid entries and includes a SHA-256 fingerprint of each successful input. No report is written unless an output path is explicitly requested.
+## What this prototype does not provide
 
-## Tests
+The severity weights are illustrative, with no integration to incident response tooling or SLA tracking.
 
-The scenario and `case_allocator.py` tests check sample-specific behavior, the merged report and preservation of the input. Server and client tests make real loopback HTTP requests; the batch tests cover bounded execution, order and failure isolation.
+## Automated checks
 
-A regression check from [`test_case_allocator.py`](test_case_allocator.py) pins the following sample expectations (excerpt):
-
-```python
-self.assertEqual(report['outstanding'], 2)
-self.assertEqual(report['owner_queues'][0]['weight'], 12)
-```
-
-Run the same standalone test scripts configured in GitHub Actions:
+Commands in [GitHub Actions](.github/workflows/tests.yml):
 
 ```sh
 python test_incident_renderer.py
@@ -171,6 +140,9 @@ python test_client.py
 python test_batch_runner.py
 ```
 
-## Scope and trade-offs
+[`test_case_allocator.py`](test_case_allocator.py) checks the sample invariants, including:
 
-The severity weights are illustrative, with no integration to incident response tooling or SLA tracking.
+```python
+self.assertEqual(report['outstanding'], 2)
+self.assertEqual(report['owner_queues'][0]['weight'], 12)
+```
